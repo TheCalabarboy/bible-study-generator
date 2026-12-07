@@ -16,10 +16,9 @@ export default function ApiKeyModal({ onConfirm }) {
       setError('Please enter your API key.');
       return;
     }
-    if (!trimmed.startsWith('AIza')) {
-      setError('This doesn\'t look like a valid Gemini key (should start with "AIza"). Double-check and try again.');
-      return;
-    }
+    // Do not block on key shape. Google issues auth keys (e.g. "AQ.") as well
+    // as older "AIza" keys, and publishes no stable prefix, so any format test
+    // here will reject valid keys. Let Gemini be the judge of the key.
     setError('');
     saveKey(trimmed, 'gemini', persist);
     onConfirm();
@@ -75,7 +74,7 @@ export default function ApiKeyModal({ onConfirm }) {
                 type={showKey ? 'text' : 'password'}
                 value={key}
                 onChange={e => { setKey(e.target.value); setError(''); }}
-                placeholder="AIza..."
+                placeholder="Paste your Gemini API key"
                 style={{ paddingRight: '52px', fontFamily: 'monospace' }}
               />
               <button

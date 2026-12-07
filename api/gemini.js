@@ -49,12 +49,11 @@ export default async function handler(req, res) {
       });
     }
 
-    if (!requestApiKey.startsWith('AIza')) {
-      return res.status(401).json({
-        error: 'That does not look like a valid Gemini API key (it should start with "AIza"). Please check it and try again.',
-        code: 'API_KEY_MALFORMED'
-      });
-    }
+    // No key-format check here on purpose. Google does not document a stable
+    // prefix, and auth keys (the default for keys created from 28 May 2026)
+    // do not use the old "AIza" prefix. Rejecting on shape would lock out
+    // valid current keys. Requiring a key is what enforces BYOK; validating
+    // its format adds no protection, and Gemini rejects bad keys itself.
 
     if (!action || !payload) {
       return res.status(400).json({ error: 'Missing action or payload' });
