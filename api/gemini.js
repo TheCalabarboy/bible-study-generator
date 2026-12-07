@@ -1,9 +1,17 @@
 // Vercel Serverless Function for Gemini API
-// This keeps the API key server-side only
+//
+// BYOK (bring your own key) is ENFORCED. The caller must supply their own
+// Gemini API key on every request. This function never falls back to a
+// server-side GEMINI_API_KEY, so it cannot be used to spend the operator's
+// quota. Do not reintroduce a server-side key fallback here.
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+// gemini-2.5-flash and gemini-2.5-pro both reached their shutdown date on
+// 1 December 2026 and are now silently auto-routed by Google. Pinned to a
+// current-generation model that is available on Google's free tier, which
+// matters because SermonDive is BYOK and most users bring a free-tier key.
+const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 
 // CORS headers for the response
 const corsHeaders = {
@@ -29,18 +37,30 @@ export default async function handler(req, res) {
   try {
     const { action, payload } = req.body;
 
+    // BYOK is mandatory. There is deliberately NO server-side key fallback:
+    // this endpoint must never be able to spend the operator's Gemini quota.
+    // Every request has to carry the caller's own key.
     const requestApiKey = (req.body.apiKey || '').trim();
-    const effectiveKey = requestApiKey || process.env.GEMINI_API_KEY;
 
-    if (!effectiveKey) {
-      return res.status(500).json({ error: 'No API key provided. Please enter your Gemini API key.' });
+    if (!requestApiKey) {
+      return res.status(401).json({
+        error: 'An API key is required. SermonDive uses your own Gemini API key \u2014 please enter one to generate a study.',
+        code: 'API_KEY_REQUIRED'
+      });
+    }
+
+    if (!requestApiKey.startsWith('AIza')) {
+      return res.status(401).json({
+        error: 'That does not look like a valid Gemini API key (it should start with "AIza"). Please check it and try again.',
+        code: 'API_KEY_MALFORMED'
+      });
     }
 
     if (!action || !payload) {
       return res.status(400).json({ error: 'Missing action or payload' });
     }
 
-    const genAI = new GoogleGenerativeAI(effectiveKey);
+    const genAI = new GoogleGenerativeAI(requestApiKey);
 
     const model = genAI.getGenerativeModel({
       model: MODEL_NAME,
