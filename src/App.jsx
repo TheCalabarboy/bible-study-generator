@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // import { useAuth } from './contexts/AuthContext'; // (unused while auth bypass is active)
 import { exportStudyToWord } from './utils/exportToWord';
-import { analyzeVideoForBiblicalContent, generateBibleStudy } from './services/geminiService';
+import { analyzeVideoForBiblicalContent, fetchYouTubeTranscript, generateBibleStudy } from './services/geminiService';
+import { cleanTranscript } from './utils/cleanTranscript';
 import { extractVideoId, getVideoInfo, validateYouTubeUrl } from './services/youtubeService';
 import Logo from './assets/Logo.png';
 import { logEvent } from './utils/analytics';
@@ -30,6 +31,8 @@ function App() {
   // Navigation and content states
   const [step, setStep] = useState('input');
   const [youtubeLink, setYoutubeLink] = useState('');
+  const [pastedTranscript, setPastedTranscript] = useState('');
+  const [needsTranscript, setNeedsTranscript] = useState(false);
   const [activeDay, setActiveDay] = useState(1);
 
   // Study options
@@ -163,11 +166,26 @@ function App() {
 
       console.log('Video info:', videoInfo);
 
+      let transcript = cleanTranscript(pastedTranscript);
+      if (!transcript) {
+        const fetched = await fetchYouTubeTranscript(videoId);
+        if (fetched.ok && fetched.text) transcript = fetched.text;
+      }
+      if (!transcript) {
+        setNeedsTranscript(true);
+        setValidationError(
+          'We could not load this video\'s captions automatically. On YouTube, click "Show transcript" under the video, copy the text, paste it into the box below the link, and try again.'
+        );
+        setIsGenerating(false);
+        return;
+      }
+
       console.log('Step 3: Analyzing content...');
       const analysis = await analyzeVideoForBiblicalContent(
         videoInfo.title,
         `Author: ${videoInfo.author}`,
-        videoId // pass videoId so the service can fetch transcript
+        videoId,
+        transcript
       );
       console.log('Analysis result:', analysis);
 
@@ -209,7 +227,8 @@ function App() {
         mainThemes,
         scriptureReferences,
         options,
-        videoId // pass videoId so the service can ground the study in transcript excerpts
+        videoId,
+        transcript
       );
       console.log('Generated studies:', generatedStudies);
 
@@ -251,6 +270,8 @@ function App() {
         return;
       } else if (error?.code === 'DAILY_QUOTA') {
         setValidationError('Your Gemini API key has reached its daily limit. Please try again tomorrow, or use a different key.');
+      } else if (error?.code === 'RECITATION_BLOCKED') {
+        setValidationError('Google\'s copyright filter stopped this study because the text resembled published material. Please try again. If it keeps happening, use a shorter transcript.');
       } else if (status === 503 || message.toLowerCase().includes('overloaded')) {
         setValidationError('Our servers are pretty hot right now. Please wait a bit and try again.');
       } else if (status === 429 || message.toLowerCase().includes('rate limit')) {
@@ -575,6 +596,29 @@ function App() {
                   onChange={(e) => setYoutubeLink(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
                 />
+
+                {(needsTranscript || pastedTranscript) && (
+                  <div style={{ marginTop: 'var(--space-4)' }}>
+                    <Label>📝 Paste the sermon transcript</Label>
+                    <textarea
+                      value={pastedTranscript}
+                      onChange={(e) => setPastedTranscript(e.target.value)}
+                      placeholder='On YouTube, click "Show transcript" under the video, copy all the text and paste it here.'
+                      rows={6}
+                      style={{
+                        width: '100%',
+                        padding: 14,
+                        fontSize: 16,
+                        lineHeight: 1.6,
+                        border: '1px solid var(--color-gray-200)',
+                        borderRadius: 12,
+                        outline: 'none',
+                        resize: 'vertical',
+                        minHeight: '140px'
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Options */}

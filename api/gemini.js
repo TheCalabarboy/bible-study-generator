@@ -109,7 +109,9 @@ export default async function handler(req, res) {
     return res.status(status).json({
       error: error.message || 'Internal server error',
       status: status,
-      code: isDailyQuotaError(error) ? 'DAILY_QUOTA' : undefined,
+      code: isDailyQuotaError(error)
+        ? 'DAILY_QUOTA'
+        : /RECITATION/.test(error.message || '') ? 'RECITATION_BLOCKED' : undefined,
       details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }

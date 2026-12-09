@@ -3,6 +3,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { linkScriptureReferences } from '../utils/linkScriptureReferences';
 import { normalizeStudyMarkdown } from '../utils/normalizeStudyMarkdown';
+import { cleanTranscript } from '../utils/cleanTranscript';
 import { generateBibleStudy } from '../services/geminiService';
 import { exportStudyToWord } from '../utils/exportToWord';
 import LoadingOverlay from '../components/LoadingOverlay';
@@ -16,7 +17,7 @@ export default function Topics() {
   const [studies, setStudies] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const hasStudies = studies.length > 0;
-  const trimmedTopic = topic.trim();
+  const trimmedTopic = cleanTranscript(topic);
   const focusLabel = trimmedTopic.length > 160
     ? `${trimmedTopic.slice(0, 157)}…`
     : trimmedTopic;
@@ -278,6 +279,8 @@ export default function Topics() {
       const normalizedMessage = message.toLowerCase();
       if (err?.code === 'DAILY_QUOTA') {
         setError('Your Gemini API key has reached its daily limit. Please try again tomorrow, or use a different key.');
+      } else if (err?.code === 'RECITATION_BLOCKED') {
+        setError('Google\'s copyright filter stopped this study because the text resembled published material. Please try again. If it keeps happening, use a shorter transcript.');
       } else if (err?.status === 503 || normalizedMessage.includes('503') || normalizedMessage.includes('overloaded')) {
         setError('Our AI partner is momentarily overloaded. Please wait a few seconds and try again.');
       } else if (err?.status === 429 || normalizedMessage.includes('429') || normalizedMessage.includes('rate limit')) {

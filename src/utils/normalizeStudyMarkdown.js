@@ -3,7 +3,7 @@ export function normalizeStudyMarkdown(markdown = '') {
 
   // Ensure headings are separated by blank lines
   output = output.replace(/([^\n])(\n)(#{1,6}\s+)/g, '$1\n\n$3');
-  output = output.replace(/(#{1,6}\s+[^\n]+)(?!\n\n)/g, '$1\n');
+  output = output.replace(/^(#{1,6}\s+[^\n]+)\n(?!\n)/gm, '$1\n\n');
 
   // Strip bold from long spans (full sentences bolded by the AI).
   // Keep bold only for short key terms / scripture refs (≤60 chars).

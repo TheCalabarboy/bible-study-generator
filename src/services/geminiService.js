@@ -283,10 +283,10 @@ const studyArraySchema = {
 
 /* ---------------------- Public API: Analyze ------------------------- */
 
-export async function analyzeVideoForBiblicalContent(videoTitle, videoDescription, videoId) {
+export async function analyzeVideoForBiblicalContent(videoTitle, videoDescription, videoId, providedTranscript = '') {
   // Try to ground the model with transcript
-  let transcript = '';
-  if (videoId) {
+  let transcript = providedTranscript;
+  if (!transcript && videoId) {
     const t = await fetchYouTubeTranscript(videoId);
     if (t.ok) transcript = t.text;
   }
@@ -440,6 +440,7 @@ FORMATTING RULES (strictly follow):
 - Bold ONLY short key terms or scripture references (e.g. **grace**, **John 3:16**).
 - Never wrap an entire sentence or clause in ** **.
 - Use # and ## headings as specified below — no other markdown decoration.
+- Do not copy long passages of Scripture or of the transcript word for word. Cite passages by reference, quote at most a short phrase, and paraphrase the rest. A single memory verse may be quoted in full.
 
 CONTEXT
 • TITLE: ${videoTitle}
