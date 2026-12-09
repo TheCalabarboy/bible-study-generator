@@ -249,6 +249,8 @@ function App() {
       if (error?.isApiKeyError) {
         clearKey();
         return;
+      } else if (error?.code === 'DAILY_QUOTA') {
+        setValidationError('Your Gemini API key has reached its daily limit. Please try again tomorrow, or use a different key.');
       } else if (status === 503 || message.toLowerCase().includes('overloaded')) {
         setValidationError('Our servers are pretty hot right now. Please wait a bit and try again.');
       } else if (status === 429 || message.toLowerCase().includes('rate limit')) {

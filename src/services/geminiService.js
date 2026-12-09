@@ -198,6 +198,7 @@ async function callGeminiAPI(payload, maxAttempts = 3) {
       if (!response.ok) {
         const error = new Error(data.error || 'API request failed');
         error.status = response.status;
+        error.code = data.code;
         if (response.status === 400 || response.status === 403) {
           error.isApiKeyError = true;
         }
@@ -208,7 +209,7 @@ async function callGeminiAPI(payload, maxAttempts = 3) {
 
     } catch (err) {
       const status = err.status;
-      const retriable = status === 429 || status === 503;
+      const retriable = (status === 429 && err.code !== 'DAILY_QUOTA') || status === 503;
       attempt += 1;
 
       if (!retriable || attempt >= maxAttempts) {
@@ -610,6 +611,8 @@ RETURN: JSON array with 5 complete objects: {"day":N,"title":"...","passage":"..
       }
     } catch (error) {
       console.error(`Attempt ${attempts} failed:`, error.message);
+
+      if (error.code === 'DAILY_QUOTA') throw error;
 
       if (attempts < maxValidationAttempts) {
         console.log('Retrying after error...');

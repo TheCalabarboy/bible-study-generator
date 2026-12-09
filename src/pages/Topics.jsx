@@ -276,7 +276,9 @@ export default function Topics() {
       console.error(err);
       const message = (err && err.message) || '';
       const normalizedMessage = message.toLowerCase();
-      if (err?.status === 503 || normalizedMessage.includes('503') || normalizedMessage.includes('overloaded')) {
+      if (err?.code === 'DAILY_QUOTA') {
+        setError('Your Gemini API key has reached its daily limit. Please try again tomorrow, or use a different key.');
+      } else if (err?.status === 503 || normalizedMessage.includes('503') || normalizedMessage.includes('overloaded')) {
         setError('Our AI partner is momentarily overloaded. Please wait a few seconds and try again.');
       } else if (err?.status === 429 || normalizedMessage.includes('429') || normalizedMessage.includes('rate limit')) {
         setError('We are receiving a lot of requests right now. Please retry in a moment.');

@@ -11,7 +11,9 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 // 1 December 2026 and are now silently auto-routed by Google. Pinned to a
 // current-generation model that is available on Google's free tier, which
 // matters because SermonDive is BYOK and most users bring a free-tier key.
-const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+// gemini-4-hydrogen was tried first but its free tier allows only 20 requests
+// per day, so one study could use a key's whole allowance.
+const MODEL_NAME = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 // CORS headers for the response
 const corsHeaders = {
@@ -107,6 +109,7 @@ export default async function handler(req, res) {
     return res.status(status).json({
       error: error.message || 'Internal server error',
       status: status,
+      code: isDailyQuotaError(error) ? 'DAILY_QUOTA' : undefined,
       details: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
@@ -122,6 +125,10 @@ function extractStatus(err) {
   return undefined;
 }
 
+function isDailyQuotaError(err) {
+  return extractStatus(err) === 429 && /PerDay|per day/i.test(err?.message || '');
+}
+
 async function generateWithRetry(model, request, maxAttempts = 3, initialDelay = 800) {
   let attempt = 0;
   let delay = initialDelay;
@@ -130,7 +137,7 @@ async function generateWithRetry(model, request, maxAttempts = 3, initialDelay =
       return await model.generateContent(request);
     } catch (err) {
       const status = extractStatus(err);
-      const retriable = status === 429 || status === 503;
+      const retriable = (status === 429 && !isDailyQuotaError(err)) || status === 503;
       attempt += 1;
       if (!retriable || attempt >= maxAttempts) throw err;
       await new Promise((resolve) => setTimeout(resolve, delay));
